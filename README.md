@@ -1,0 +1,161 @@
+# Disafrika Accounts
+
+A simple, self-hosted accounts website for **Disafrika** to record income and
+expenses, organise them by category, and see how the business is doing.
+
+Built with **React (Vite)** on the front end and **Node.js (Express)** on the
+back end. Data is stored in a **PostgreSQL** database — this project is set up
+for [Neon](https://neon.tech), but any Postgres server works.
+
+## Features
+
+- First-run setup: create the admin account, company name and currency
+- Secure sign-in with hashed passwords and an HTTP-only session cookie
+- Dashboard: income, expenses, net balance, transaction count, monthly trend and
+  category breakdown
+- Transactions ledger with search, type/category filters, date ranges, editing
+  and deletion
+- Income and expense categories with colours and usage counts
+- Reports: monthly summary, category share and payment-method breakdown
+- CSV export for any filtered period
+- Company settings: name, currency, contact details, tax number, fiscal year
+  start and password change
+- Fully responsive UI (desktop, tablet and phone)
+
+## Requirements
+
+- Node.js **22.13+** (built and tested with Node 24)
+- npm
+- A PostgreSQL database (e.g. a free [Neon](https://neon.tech) project)
+
+## Getting started
+
+Install dependencies for both the server and the React client:
+
+```bash
+npm run setup
+```
+
+Create a `.env` file with your database connection string (copy
+`.env.example` and fill it in):
+
+```bash
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+JWT_SECRET=some-long-random-string
+```
+
+Start the development servers:
+
+```bash
+npm run dev
+```
+
+- App: http://localhost:5173
+- API: http://localhost:4000
+
+The tables are created automatically on first start. On first launch you will
+see a setup screen. Create the administrator account, confirm the company name
+and choose the currency. Categories are seeded automatically.
+
+## Production
+
+Build the React app and start the Node server:
+
+```bash
+npm run build
+npm start
+```
+
+The server then serves both the API and the built app at
+http://localhost:4000.
+
+Set `DATABASE_URL` and `JWT_SECRET` in the environment (or `.env`). For a
+different port, copy `.env.example` to `.env` and edit `PORT`.
+
+## Data and backups
+
+All data lives in your Postgres database. Neon provides automatic backups and
+point-in-time restore from its dashboard. To export a copy, use `pg_dump` with
+your `DATABASE_URL`.
+
+To start over with a completely empty installation, drop the `users`,
+`settings`, `categories` and `transactions` tables (or point `DATABASE_URL` at
+a fresh database). **This permanently removes all accounts and transactions.**
+
+The signing secret is read from the `JWT_SECRET` environment variable. If it is
+not set, a random secret is generated at `server/data/.jwt-secret` (fine for
+local use; set `JWT_SECRET` explicitly in production).
+
+## Scripts
+
+| Command          | Description                                      |
+| ---------------- | ------------------------------------------------ |
+| `npm run setup`  | Install server and client dependencies           |
+| `npm run dev`    | Run API (watch mode) and Vite dev server         |
+| `npm run build`  | Build the React app into `client/dist`           |
+| `npm start`      | Run the Express API and serve the built app      |
+
+## Project structure
+
+```
+accountingsystem/
+├── server/
+│   ├── index.js            Express app, static hosting, error handling
+│   ├── db.js               Postgres pool, schema, defaults and settings helpers
+│   ├── auth.js             JWT cookie auth
+│   ├── stats.js            Shared dashboard/report queries
+│   ├── utils.js            Validation and date helpers
+│   ├── routes/             auth, settings, categories, transactions,
+│   │                       dashboard and reports endpoints
+│   └── data/               Fallback JWT secret (created at runtime)
+└── client/
+    ├── src/
+    │   ├── pages/          Login, Dashboard, Transactions, Categories,
+    │   │                   Reports, Settings
+    │   ├── components/     Layout, forms, charts, modal, stat cards
+    │   ├── auth.jsx        Authentication and company settings context
+    │   ├── api.js          Fetch wrapper
+    │   └── styles.css      Full design system
+    └── dist/               Built app (after npm run build)
+```
+
+## API overview
+
+All API routes are under `/api` and require an authenticated cookie (except
+setup/login/health).
+
+| Method | Route                        | Purpose                                  |
+| ------ | ---------------------------- | ---------------------------------------- |
+| GET    | `/api/health`                | Health check                             |
+| GET    | `/api/auth/setup-status`     | Whether first-run setup is needed        |
+| POST   | `/api/auth/setup`            | Create first admin, company and categories |
+| POST   | `/api/auth/login`            | Sign in                                  |
+| POST   | `/api/auth/logout`           | Sign out                                 |
+| GET    | `/api/auth/me`               | Current user and company settings        |
+| POST   | `/api/auth/change-password`  | Change the admin password                |
+| GET    | `/api/settings`              | Company settings                         |
+| PUT    | `/api/settings`              | Update company settings                  |
+| GET    | `/api/categories`            | List categories with usage totals        |
+| POST   | `/api/categories`            | Create a category                        |
+| PUT    | `/api/categories/:id`        | Update a category                        |
+| DELETE | `/api/categories/:id`        | Delete an unused category                |
+| GET    | `/api/transactions`          | Paginated, filterable ledger             |
+| POST   | `/api/transactions`          | Add a transaction                        |
+| GET    | `/api/transactions/:id`      | Single transaction                       |
+| PUT    | `/api/transactions/:id`      | Update a transaction                     |
+| DELETE | `/api/transactions/:id`      | Delete a transaction                     |
+| GET    | `/api/transactions/export.csv` | Export filtered transactions to CSV    |
+| GET    | `/api/dashboard`             | Dashboard totals, chart and breakdowns   |
+| GET    | `/api/reports`               | Report totals and breakdowns             |
+
+Amounts are stored in integer cents to avoid floating-point rounding errors.
+
+## Notes
+
+- This is a single-admin application intended for local or private-network use.
+  If you expose it to the internet, put it behind HTTPS (for example with a
+  reverse proxy) and set a strong `JWT_SECRET`. When serving over HTTPS, set
+  `NODE_ENV=production` so the session cookie is marked `Secure`.
+- There is no forgot-password flow. If the admin password is lost, reset it by
+  updating the `users` table directly, or drop the tables to start over (which
+  also deletes all records).
