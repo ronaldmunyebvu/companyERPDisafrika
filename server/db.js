@@ -2,7 +2,9 @@ import pg from 'pg';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
+import { getEnvAdmin } from './envAdmin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -160,6 +162,43 @@ export async function initDb() {
      ON CONFLICT (id) DO NOTHING`,
     [now]
   );
+
+  await seedEnvAdmin(now);
+}
+
+async function seedEnvAdmin(now) {
+  const envAdmin = getEnvAdmin();
+  if (!envAdmin) return;
+
+  const existing = await pool.query(
+    'SELECT id FROM users WHERE lower(email) = lower($1)',
+    [envAdmin.email]
+  );
+
+  if (existing.rows.length === 0 && envAdmin.password) {
+    const passwordHash = envAdmin.password.startsWith('$2')
+      ? envAdmin.password
+      : await bcrypt.hash(envAdmin.password, 11);
+
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $4)
+       ON CONFLICT DO NOTHING`,
+      [envAdmin.name, envAdmin.email, passwordHash, now]
+    );
+  }
+
+  const categories = await pool.query('SELECT COUNT(*) AS count FROM categories');
+  if (Number(categories.rows[0].count) === 0) {
+    for (const category of DEFAULT_CATEGORIES) {
+      await pool.query(
+        `INSERT INTO categories (name, type, color, created_at)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (lower(name), type) DO NOTHING`,
+        [category.name, category.type, category.color, now]
+      );
+    }
+  }
 }
 
 export const DEFAULT_CATEGORIES = [

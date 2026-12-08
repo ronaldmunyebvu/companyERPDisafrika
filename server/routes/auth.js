@@ -13,7 +13,6 @@ import {
   cleanString,
   isEmail,
 } from '../utils.js';
-import { getEnvAdmin, verifyEnvPassword } from '../envAdmin.js';
 
 const router = Router();
 
@@ -39,44 +38,16 @@ async function authPayload(user) {
   return { user: publicUser(user), settings: await getSettings() };
 }
 
-async function ensureEnvUser(envAdmin, password) {
-  const existing = await findUserByEmail(envAdmin.email);
-  if (existing) return existing;
-
-  const passwordHash = await bcrypt.hash(password, 11);
-  const now = new Date().toISOString();
-
-  try {
-    const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [envAdmin.name, envAdmin.email, passwordHash, now, now]
-    );
-    return rows[0];
-  } catch (error) {
-    if (error.code === '23505') {
-      const user = await findUserByEmail(envAdmin.email);
-      if (user) return user;
-    }
-    throw error;
-  }
-}
-
 router.get(
   '/setup-status',
   asyncHandler(async (req, res) => {
-    const envAdmin = getEnvAdmin();
-    res.json({ needsSetup: (await userCount()) === 0 && !envAdmin });
+    res.json({ needsSetup: (await userCount()) === 0 });
   })
 );
 
 router.post(
   '/setup',
   asyncHandler(async (req, res) => {
-    if (getEnvAdmin()) {
-      throw new HttpError(409, 'The administrator account is managed by environment variables. Please sign in.');
-    }
     if ((await userCount()) > 0) {
       throw new HttpError(409, 'Setup has already been completed. Please sign in.');
     }
@@ -153,17 +124,6 @@ router.post(
       throw new HttpError(400, 'Email and password are required');
     }
 
-    const envAdmin = getEnvAdmin();
-    if (envAdmin && email === envAdmin.email) {
-      const valid = await verifyEnvPassword(password, envAdmin.password);
-      if (!valid) throw new HttpError(401, 'Invalid email or password');
-
-      const envUser = await ensureEnvUser(envAdmin, password);
-      setAuthCookie(res, signToken(envUser));
-      res.json(await authPayload(envUser));
-      return;
-    }
-
     const user = await findUserByEmail(email);
     const valid = user ? await bcrypt.compare(password, user.password_hash) : false;
     if (!valid) throw new HttpError(401, 'Invalid email or password');
@@ -204,14 +164,6 @@ router.post(
 
     const user = await findUserById(req.user.id);
     if (!user) throw new HttpError(401, 'Account not found');
-
-    const envAdmin = getEnvAdmin();
-    if (envAdmin && envAdmin.email === user.email.toLowerCase()) {
-      throw new HttpError(
-        400,
-        'This password is managed by the ADMIN_PASSWORD environment variable and cannot be changed here.'
-      );
-    }
 
     const valid = await bcrypt.compare(currentPassword, user.password_hash);
     if (!valid) throw new HttpError(400, 'Current password is incorrect');

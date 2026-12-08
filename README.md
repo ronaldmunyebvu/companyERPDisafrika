@@ -65,13 +65,15 @@ and choose the currency. Categories are seeded automatically.
 | ---------------- | -------- | -------------------------------------------------------------- |
 | `DATABASE_URL`   | Yes      | Postgres connection string                                     |
 | `JWT_SECRET`     | Prod     | Secret used to sign session cookies                            |
-| `ADMIN_EMAIL`    | Optional | Fixed admin login email (skips first-run setup when set)       |
-| `ADMIN_PASSWORD` | Optional | Fixed admin password, plain text or bcrypt hash (`$2...`)      |
-| `ADMIN_NAME`     | Optional | Display name for the env-based admin (defaults to Administrator) |
+| `ADMIN_EMAIL`    | Optional | Email for the admin account seeded on first run                |
+| `ADMIN_PASSWORD` | Optional | Initial admin password, plain text or bcrypt hash (`$2...`)    |
+| `ADMIN_NAME`     | Optional | Display name for the seeded admin (defaults to Administrator)  |
 
-When `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set, first-run setup is skipped
-and you sign in with those credentials. The password cannot be changed from the
-Settings screen while it is managed by `ADMIN_PASSWORD`.
+When `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set, the first request creates that
+administrator account and the default categories, skipping the setup screen. The
+password is stored (hashed) in the database, so you can change it anytime under
+**Settings → Change password**; the env values are only used to seed the account
+when it does not already exist.
 
 ## Deploy on Vercel
 
