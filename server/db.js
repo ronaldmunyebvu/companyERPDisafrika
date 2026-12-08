@@ -1,12 +1,28 @@
 import pg from 'pg';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export const dataDir = path.join(__dirname, 'data');
-fs.mkdirSync(dataDir, { recursive: true });
+function resolveDataDir() {
+  const preferred = path.join(__dirname, 'data');
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    return preferred;
+  } catch {
+    const fallback = path.join(os.tmpdir(), 'disafrika-accounts');
+    try {
+      fs.mkdirSync(fallback, { recursive: true });
+    } catch {
+      // Writable directories are unavailable; JWT secret must come from env.
+    }
+    return fallback;
+  }
+}
+
+export const dataDir = resolveDataDir();
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -22,7 +38,7 @@ pg.types.setTypeParser(1700, (value) => (value === null ? null : Number(value)))
 
 export const pool = new pg.Pool({
   connectionString,
-  max: Number(process.env.PGPOOL_MAX) || 10,
+  max: Number(process.env.PGPOOL_MAX) || (process.env.VERCEL ? 3 : 10),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
 });
@@ -84,6 +100,54 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions (date);
   CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions (type);
   CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions (category_id);
+
+  CREATE SEQUENCE IF NOT EXISTS quotation_number_seq;
+  CREATE SEQUENCE IF NOT EXISTS invoice_number_seq;
+
+  CREATE TABLE IF NOT EXISTS documents (
+    id SERIAL PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('quotation', 'invoice')),
+    number TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'draft',
+    client_name TEXT NOT NULL,
+    client_email TEXT NOT NULL DEFAULT '',
+    client_phone TEXT NOT NULL DEFAULT '',
+    client_address TEXT NOT NULL DEFAULT '',
+    issue_date TEXT NOT NULL,
+    valid_until TEXT,
+    currency TEXT NOT NULL DEFAULT 'KES',
+    tax_rate NUMERIC(5,2) NOT NULL DEFAULT 0,
+    discount_cents BIGINT NOT NULL DEFAULT 0,
+    subtotal_cents BIGINT NOT NULL DEFAULT 0,
+    tax_cents BIGINT NOT NULL DEFAULT 0,
+    total_cents BIGINT NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    terms TEXT NOT NULL DEFAULT '',
+    converted_from_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+    converted_to_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+    transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+    paid_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_documents_type ON documents (type);
+  CREATE INDEX IF NOT EXISTS idx_documents_status ON documents (status);
+  CREATE INDEX IF NOT EXISTS idx_documents_issue_date ON documents (issue_date);
+  CREATE INDEX IF NOT EXISTS idx_documents_client ON documents (lower(client_name));
+
+  CREATE TABLE IF NOT EXISTS document_items (
+    id SERIAL PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    quantity NUMERIC(12,2) NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    unit_price_cents BIGINT NOT NULL DEFAULT 0 CHECK (unit_price_cents >= 0),
+    amount_cents BIGINT NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_document_items_document ON document_items (document_id, position);
 `;
 
 export async function initDb() {

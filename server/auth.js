@@ -17,7 +17,14 @@ function loadSecret() {
   }
 
   const secret = crypto.randomBytes(48).toString('hex');
-  fs.writeFileSync(secretFile, secret, { mode: 0o600 });
+  try {
+    fs.writeFileSync(secretFile, secret, { mode: 0o600 });
+  } catch {
+    console.warn(
+      'JWT_SECRET is not set and the secret file could not be written. ' +
+        'Using an in-memory secret; set JWT_SECRET in production.'
+    );
+  }
   return secret;
 }
 

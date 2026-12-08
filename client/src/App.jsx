@@ -3,6 +3,7 @@ import { useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Categories from './pages/Categories.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import Documents from './pages/Documents.jsx';
 import Login from './pages/Login.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
@@ -34,6 +35,8 @@ export default function App() {
       <Route element={<Protected />}>
         <Route index element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
+        <Route path="/quotations" element={<Documents key="quotations" type="quotation" />} />
+        <Route path="/invoices" element={<Documents key="invoices" type="invoice" />} />
         <Route path="/categories" element={<Categories />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Settings />} />

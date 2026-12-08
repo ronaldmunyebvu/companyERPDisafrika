@@ -4,6 +4,9 @@
   "private": true,
   "description": "Disafrika company accounts - income and expense tracking",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "node --watch --env-file-if-exists=.env server/index.js",

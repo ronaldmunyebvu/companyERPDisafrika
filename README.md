@@ -1,3 +1,5 @@
+
+
 # Disafrika Accounts
 
 A simple, self-hosted accounts website for **Disafrika** to record income and
@@ -56,6 +58,35 @@ npm run dev
 The tables are created automatically on first start. On first launch you will
 see a setup screen. Create the administrator account, confirm the company name
 and choose the currency. Categories are seeded automatically.
+
+## Environment variables
+
+| Variable         | Required | Purpose                                                        |
+| ---------------- | -------- | -------------------------------------------------------------- |
+| `DATABASE_URL`   | Yes      | Postgres connection string                                     |
+| `JWT_SECRET`     | Prod     | Secret used to sign session cookies                            |
+| `ADMIN_EMAIL`    | Optional | Fixed admin login email (skips first-run setup when set)       |
+| `ADMIN_PASSWORD` | Optional | Fixed admin password, plain text or bcrypt hash (`$2...`)      |
+| `ADMIN_NAME`     | Optional | Display name for the env-based admin (defaults to Administrator) |
+
+When `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set, first-run setup is skipped
+and you sign in with those credentials. The password cannot be changed from the
+Settings screen while it is managed by `ADMIN_PASSWORD`.
+
+## Deploy on Vercel
+
+The project ships with `vercel.json` and an `api/index.js` serverless entrypoint
+that runs the Express API, while the Vite client is served as a static build.
+
+1. Import the GitHub repo at [vercel.com/new](https://vercel.com/new).
+2. In **Settings → Environment Variables** add:
+   - `DATABASE_URL` — your Postgres/Neon connection string
+   - `JWT_SECRET` — a long random string
+   - `ADMIN_EMAIL` — e.g. your email address
+   - `ADMIN_PASSWORD` — your login password (plain text or bcrypt hash)
+   - `ADMIN_NAME` — optional display name
+3. Deploy. The build command is `npm --prefix client run build` and the output
+   directory is `client/dist`.
 
 ## Production
 

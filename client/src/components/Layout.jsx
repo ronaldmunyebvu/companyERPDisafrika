@@ -7,6 +7,8 @@ import Icon from './Icons.jsx';
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/transactions', label: 'Transactions', icon: 'transactions' },
+  { to: '/quotations', label: 'Quotations', icon: 'quote' },
+  { to: '/invoices', label: 'Invoices', icon: 'invoice' },
   { to: '/categories', label: 'Categories', icon: 'categories' },
   { to: '/reports', label: 'Reports', icon: 'reports' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
@@ -15,6 +17,8 @@ const NAV = [
 const TITLES = {
   '/': 'Dashboard',
   '/transactions': 'Transactions',
+  '/quotations': 'Quotations',
+  '/invoices': 'Invoices',
   '/categories': 'Categories',
   '/reports': 'Reports',
   '/settings': 'Settings',
