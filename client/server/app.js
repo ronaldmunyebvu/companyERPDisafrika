@@ -39,8 +39,13 @@ app.use('/api', async (req, res, next) => {
     await ensureDb();
     next();
   } catch (error) {
-    console.error('Failed to initialise the database:', error.message);
-    res.status(503).json({ ok: false, error: 'Database unavailable' });
+    console.error('Failed to initialise the database:', error);
+    const message = String(error?.message || '');
+    const safe =
+      message.includes('DATABASE_URL is not set')
+        ? 'DATABASE_URL is not set in the server environment'
+        : 'Database unavailable';
+    res.status(503).json({ ok: false, error: safe });
   }
 });
 

@@ -26,28 +26,60 @@ function resolveDataDir() {
 
 export const dataDir = resolveDataDir();
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error(
-    'DATABASE_URL is not set. Copy .env.example to .env and add your Neon connection string.'
-  );
+function sanitizeConnectionString(value) {
+  let raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith("psql '") && raw.endsWith("'")) raw = raw.slice(6, -1);
+  if (raw.startsWith('psql "') && raw.endsWith('"')) raw = raw.slice(6, -1);
+  if ((raw.startsWith("'") && raw.endsWith("'")) || (raw.startsWith('"') && raw.endsWith('"'))) {
+    raw = raw.slice(1, -1);
+  }
+  try {
+    const url = new URL(raw);
+    // node-postgres does not use libpq channel binding; Neon URLs may include it.
+    url.searchParams.delete('channel_binding');
+    return url.toString();
+  } catch {
+    return raw;
+  }
 }
+
+const rawConnectionString = process.env.DATABASE_URL || '';
+const connectionString = sanitizeConnectionString(rawConnectionString);
 
 // Return BIGINT (int8) and NUMERIC values as JS numbers so the API keeps
 // sending numbers for amount_cents, COUNT(*) and SUM() aggregates.
 pg.types.setTypeParser(20, (value) => (value === null ? null : Number(value)));
 pg.types.setTypeParser(1700, (value) => (value === null ? null : Number(value)));
 
-export const pool = new pg.Pool({
-  connectionString,
-  max: Number(process.env.PGPOOL_MAX) || (process.env.VERCEL ? 3 : 10),
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
-});
+const realPool = connectionString
+  ? new pg.Pool({
+      connectionString,
+      max: Number(process.env.PGPOOL_MAX) || (process.env.VERCEL ? 3 : 10),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 20_000,
+    })
+  : null;
 
-pool.on('error', (error) => {
-  console.error('Unexpected Postgres pool error', error);
-});
+if (realPool) {
+  realPool.on('error', (error) => {
+    console.error('Unexpected Postgres pool error', error);
+  });
+}
+
+function requirePool() {
+  if (!realPool) {
+    throw new Error('DATABASE_URL is not set. Add it in Vercel Environment Variables.');
+  }
+  return realPool;
+}
+
+export const pool = {
+  query: (...args) => requirePool().query(...args),
+  connect: (...args) => requirePool().connect(...args),
+  on: (...args) => realPool?.on(...args),
+  end: (...args) => realPool?.end(...args),
+};
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
