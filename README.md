@@ -77,43 +77,32 @@ when it does not already exist.
 
 ## Deploy on Vercel
 
-The project ships with `vercel.json` and an `api/index.js` serverless entrypoint
-that runs the Express API, while the Vite client is served as a static build.
+The project ships with `vercel.json` files for both supported Vercel layouts.
+The Express API is bundled into `api/index.js` and `api/[...path].js`, while the
+Vite client is served as a static build.
 
 1. Import the GitHub repo at [vercel.com/new](https://vercel.com/new).
-2. In **Settings → Environment Variables** add:
+2. Leave **Settings → General → Root Directory** empty to build from the repo
+   root. If the existing project uses `client` as its Root Directory, that also
+   works because `client/vercel.json` and a local `client/api` are included.
+3. Leave **Install Command**, **Build Command** and **Output Directory** on
+   "Use from `vercel.json`" — do not copy them into the dashboard overrides.
+4. In **Settings → Environment Variables** add:
    - `DATABASE_URL` — your Postgres/Neon connection string
    - `JWT_SECRET` — a long random string
    - `ADMIN_EMAIL` — e.g. your email address
    - `ADMIN_PASSWORD` — your login password (plain text or bcrypt hash)
    - `ADMIN_NAME` — optional display name
-3. Deploy. The build command is `npm --prefix client run build` and the output
-   directory is `client/dist`.
+5. Deploy or redeploy (Deployments → ⋯ → Redeploy). Also make sure
+   `DATABASE_URL` and `JWT_SECRET` are set for every environment, or the API
+   functions cannot initialise.
 
 ### Vercel troubleshooting
 
-This is a monorepo: the repo root holds `vercel.json`, `api/` and `server/`,
-while the React app lives in `client/`. Vercel must therefore build from the
-**repository root**, not from the `client` folder.
-
-- Set **Settings → General → Root Directory** to **empty** (the repo root). Do
-  not select `client`.
-- Leave **Install Command**, **Build Command** and **Output Directory** on
-  "Use from `vercel.json`" — do not copy them into the dashboard overrides.
-
-If Root Directory is set to `client`, the install step runs inside
-`/client` and `npm --prefix client install` resolves to `client/client`, which
-fails with:
-
-```
-npm error path /vercel/path0/client/client/package.json
-npm error enoent Could not read package.json: .../client/client/package.json
-Error: [BUILD_UTILS_SPAWN_254] Command "npm install && npm --prefix client install" exited with 254
-```
-
-Fix it by clearing the Root Directory as described above, then redeploy
-(Deployments → ⋯ → Redeploy). Also make sure `DATABASE_URL` and `JWT_SECRET`
-are set for every environment, or the API function returns 503 at runtime.
+If `/api/*` returns `NOT_FOUND`, check that the deployment used the latest commit
+and that the API functions appear under **Functions** in the deployment details.
+When Root Directory is `client`, Vercel ignores root-level source files, so the
+API entrypoints and Express server are duplicated inside `client/`.
 
 ## Production
 
@@ -141,8 +130,8 @@ To start over with a completely empty installation, drop the `users`,
 a fresh database). **This permanently removes all accounts and transactions.**
 
 The signing secret is read from the `JWT_SECRET` environment variable. If it is
-not set, a random secret is generated at `server/data/.jwt-secret` (fine for
-local use; set `JWT_SECRET` explicitly in production).
+not set, a random secret is generated at `client/server/data/.jwt-secret` (fine
+for local use; set `JWT_SECRET` explicitly in production).
 
 ## Scripts
 
@@ -157,17 +146,20 @@ local use; set `JWT_SECRET` explicitly in production).
 
 ```
 accountingsystem/
-├── server/
-│   ├── index.js            Express app, static hosting, error handling
-│   ├── db.js               Postgres pool, schema, defaults and settings helpers
-│   ├── auth.js             JWT cookie auth
-│   ├── stats.js            Shared dashboard/report queries
-│   ├── utils.js            Validation and date helpers
-│   ├── routes/             auth, settings, categories, transactions,
-│   │                       dashboard and reports endpoints
-│   └── data/               Fallback JWT secret (created at runtime)
-└── client/
-    ├── src/
+├── api/                    Vercel Express entrypoints for repo-root deployments
+├── client/
+│   ├── api/                Vercel Express entrypoints for client-root deployments
+│   ├── server/
+│   │   ├── index.js        Express app, static hosting, error handling
+│   │   ├── db.js           Postgres pool, schema, defaults and settings helpers
+│   │   ├── auth.js         JWT cookie auth
+│   │   ├── stats.js        Shared dashboard/report queries
+│   │   ├── utils.js        Validation and date helpers
+│   │   ├── routes/         auth, settings, categories, transactions,
+│   │   │                   dashboard and reports endpoints
+│   │   └── data/           Fallback JWT secret (created at runtime)
+│   ├── vercel.json
+│   └── src/
     │   ├── pages/          Login, Dashboard, Transactions, Categories,
     │   │                   Reports, Settings
     │   ├── components/     Layout, forms, charts, modal, stat cards

@@ -65,7 +65,7 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API route not found' });
 });
 
-const clientDist = path.join(__dirname, '..', 'client', 'dist');
+const clientDist = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist, { index: false }));
   app.use((req, res, next) => {
