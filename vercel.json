@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "if [ -f ./client/package.json ]; then npm install && npm --prefix ./client install; else npm install; fi",
+  "installCommand": "if [ -f ./client/package.json ]; then npm install --include=dev && npm --prefix ./client install --include=dev; else npm install --include=dev; fi",
   "buildCommand": "if [ -f ./client/package.json ]; then npm --prefix ./client run build && rm -rf ./dist && cp -r ./client/dist ./dist; else npm run build; fi",
   "outputDirectory": "dist",
   "functions": {
