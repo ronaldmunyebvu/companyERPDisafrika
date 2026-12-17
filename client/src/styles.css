@@ -1934,9 +1934,38 @@ a {
   text-decoration: underline;
 }
 
+.badge.status-planning,
 .badge.status-draft {
   background: #f1f5f9;
   color: #475569;
+}
+
+.badge.status-in_progress {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.badge.status-development {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.badge.status-on_hold {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.client-service-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.client-service-row:first-child {
+  border-top: none;
 }
 
 .badge.status-sent {

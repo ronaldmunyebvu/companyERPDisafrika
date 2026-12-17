@@ -17,12 +17,14 @@ const router = Router();
 router.use(requireAuth);
 
 const SELECT_TRANSACTION = `
-  SELECT t.id, t.type, t.amount_cents, t.date, t.category_id, t.description,
+  SELECT t.id, t.type, t.amount_cents, t.date, t.category_id, t.service_id, t.description,
          t.vendor, t.reference, t.payment_method, t.notes, t.created_at, t.updated_at,
          COALESCE(c.name, 'Uncategorised') AS category_name,
-         COALESCE(c.color, '#94a3b8') AS category_color
+         COALESCE(c.color, '#94a3b8') AS category_color,
+         s.name AS service_name
   FROM transactions t
   LEFT JOIN categories c ON c.id = t.category_id
+  LEFT JOIN services s ON s.id = t.service_id
 `;
 
 async function readTransaction(body) {
@@ -63,11 +65,21 @@ async function readTransaction(body) {
     categoryId = id;
   }
 
+  let serviceId = null;
+  if (body?.serviceId !== undefined && body?.serviceId !== null && body?.serviceId !== '') {
+    const id = Number(body.serviceId);
+    if (!Number.isInteger(id)) throw new HttpError(400, 'Invalid service');
+    const { rows } = await pool.query('SELECT id FROM services WHERE id = $1', [id]);
+    if (!rows[0]) throw new HttpError(400, 'Service not found');
+    serviceId = id;
+  }
+
   return {
     type,
     amountCents,
     date,
     categoryId,
+    serviceId,
     description,
     vendor: cleanString(body?.vendor, 120),
     reference: cleanString(body?.reference, 60),
@@ -95,6 +107,12 @@ function buildFilters(query = {}) {
     const categoryId = Number(query.categoryId);
     if (!Number.isInteger(categoryId)) throw new HttpError(400, 'Invalid category');
     clauses.push(`t.category_id = ${add(categoryId)}`);
+  }
+
+  if (query.serviceId) {
+    const serviceId = Number(query.serviceId);
+    if (!Number.isInteger(serviceId)) throw new HttpError(400, 'Invalid service');
+    clauses.push(`t.service_id = ${add(serviceId)}`);
   }
 
   const range = optionalRange(query);
@@ -137,6 +155,7 @@ router.get(
       'Date',
       'Type',
       'Category',
+      'Service',
       'Description',
       'Vendor/Client',
       'Payment method',
@@ -153,6 +172,7 @@ router.get(
           row.date,
           row.type === 'income' ? 'Income' : 'Expense',
           row.category_name,
+          row.service_name || '',
           row.description,
           row.vendor,
           row.payment_method,
@@ -225,15 +245,16 @@ router.post(
     const now = new Date().toISOString();
     const { rows } = await pool.query(
       `INSERT INTO transactions
-         (type, amount_cents, date, category_id, description, vendor, reference,
+         (type, amount_cents, date, category_id, service_id, description, vendor, reference,
           payment_method, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id`,
       [
         input.type,
         input.amountCents,
         input.date,
         input.categoryId,
+        input.serviceId,
         input.description,
         input.vendor,
         input.reference,
@@ -260,14 +281,15 @@ router.put(
     const input = await readTransaction(req.body);
     await pool.query(
       `UPDATE transactions SET
-         type = $1, amount_cents = $2, date = $3, category_id = $4, description = $5,
-         vendor = $6, reference = $7, payment_method = $8, notes = $9, updated_at = $10
-       WHERE id = $11`,
+         type = $1, amount_cents = $2, date = $3, category_id = $4, service_id = $5, description = $6,
+         vendor = $7, reference = $8, payment_method = $9, notes = $10, updated_at = $11
+       WHERE id = $12`,
       [
         input.type,
         input.amountCents,
         input.date,
         input.categoryId,
+        input.serviceId,
         input.description,
         input.vendor,
         input.reference,

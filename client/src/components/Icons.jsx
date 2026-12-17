@@ -15,6 +15,33 @@ const icons = {
       <circle cx="4" cy="18" r="1" />
     </>
   ),
+  services: (
+    <>
+      <path d="M12 2 3 7l9 5 9-5-9-5Z" />
+      <path d="m3 12 9 5 9-5" />
+      <path d="m3 17 9 5 9-5" />
+    </>
+  ),
+  clients: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  projects: (
+    <>
+      <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" />
+      <path d="M3 7.5V16l9 5 9-5V7.5" />
+      <path d="M12 12v9" />
+    </>
+  ),
+  cashbook: (
+    <>
+      <path d="M4 5h16v14H4z" />
+      <path d="M4 9h16M8 5v14" />
+    </>
+  ),
   categories: (
     <>
       <path d="M20.6 13.4 12.4 21.6a2 2 0 0 1-2.8 0L3 15V4h11l6.6 6.6a2 2 0 0 1 0 2.8Z" />

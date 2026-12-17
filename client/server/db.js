@@ -52,12 +52,19 @@ const connectionString = sanitizeConnectionString(rawConnectionString);
 pg.types.setTypeParser(20, (value) => (value === null ? null : Number(value)));
 pg.types.setTypeParser(1700, (value) => (value === null ? null : Number(value)));
 
+function shouldUseSsl(value) {
+  return /sslmode=require/i.test(value) || /\.neon\.tech/i.test(value);
+}
+
 const realPool = connectionString
   ? new pg.Pool({
       connectionString,
       max: Number(process.env.PGPOOL_MAX) || (process.env.VERCEL ? 3 : 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 20_000,
+      ...(shouldUseSsl(rawConnectionString || connectionString)
+        ? { ssl: { rejectUnauthorized: true } }
+        : {}),
     })
   : null;
 
@@ -182,10 +189,99 @@ const SCHEMA = `
   );
 
   CREATE INDEX IF NOT EXISTS idx_document_items_document ON document_items (document_id, position);
+
+  CREATE TABLE IF NOT EXISTS services (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    billing_type TEXT NOT NULL CHECK (billing_type IN ('initial', 'monthly', 'initial_monthly')),
+    initial_amount_cents BIGINT NOT NULL DEFAULT 0 CHECK (initial_amount_cents >= 0),
+    monthly_amount_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_amount_cents >= 0),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS clients (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    company_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS client_services (
+    id SERIAL PRIMARY KEY,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
+    billing_type TEXT NOT NULL CHECK (billing_type IN ('initial', 'monthly', 'initial_monthly')),
+    initial_amount_cents BIGINT NOT NULL DEFAULT 0 CHECK (initial_amount_cents >= 0),
+    monthly_amount_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_amount_cents >= 0),
+    initial_paid BOOLEAN NOT NULL DEFAULT FALSE,
+    initial_paid_at TEXT,
+    monthly_payment_date TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_client_services_client ON client_services (client_id);
+  CREATE INDEX IF NOT EXISTS idx_client_services_service ON client_services (service_id);
+
+  CREATE TABLE IF NOT EXISTS service_payments (
+    id SERIAL PRIMARY KEY,
+    client_service_id INTEGER NOT NULL REFERENCES client_services(id) ON DELETE CASCADE,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
+    payment_type TEXT NOT NULL CHECK (payment_type IN ('initial', 'monthly', 'other')),
+    amount_cents BIGINT NOT NULL CHECK (amount_cents > 0),
+    paid_on TEXT NOT NULL,
+    method TEXT NOT NULL DEFAULT '',
+    reference TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_service_payments_client_service ON service_payments (client_service_id, paid_on DESC);
+
+  CREATE TABLE IF NOT EXISTS projects (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    client_name TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'planning' CHECK (status IN ('planning', 'in_progress', 'development', 'on_hold', 'completed', 'cancelled')),
+    expected_start_date TEXT,
+    expected_end_date TEXT,
+    expected_budget_cents BIGINT NOT NULL DEFAULT 0 CHECK (expected_budget_cents >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `;
 
 export async function initDb() {
   await pool.query(SCHEMA);
+  await pool.query(`
+    ALTER TABLE client_services ADD COLUMN IF NOT EXISTS monthly_payment_date TEXT;
+    UPDATE client_services
+    SET monthly_payment_date = COALESCE(monthly_payment_date, start_date, CURRENT_DATE::text)
+    WHERE monthly_payment_date IS NULL;
+    ALTER TABLE transactions ADD COLUMN IF NOT EXISTS service_id INTEGER REFERENCES services(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS idx_transactions_service ON transactions (service_id);
+    ALTER TABLE services DROP CONSTRAINT IF EXISTS services_billing_type_check;
+    ALTER TABLE services ADD CONSTRAINT services_billing_type_check CHECK (billing_type IN ('initial', 'monthly', 'initial_monthly'));
+    ALTER TABLE client_services DROP CONSTRAINT IF EXISTS client_services_billing_type_check;
+    ALTER TABLE client_services ADD CONSTRAINT client_services_billing_type_check CHECK (billing_type IN ('initial', 'monthly', 'initial_monthly'));
+    ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_status_check;
+    ALTER TABLE projects ADD CONSTRAINT projects_status_check CHECK (status IN ('planning', 'in_progress', 'development', 'on_hold', 'completed', 'cancelled'));
+    UPDATE projects SET status = 'planning' WHERE status = 'planned';
+  `);
 
   const now = new Date().toISOString();
   await pool.query(

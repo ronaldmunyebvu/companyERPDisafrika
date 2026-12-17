@@ -13,13 +13,14 @@ const PAYMENT_METHODS = [
   'Other',
 ];
 
-export default function TransactionForm({ transaction, categories, currency, onSaved, onClose }) {
+export default function TransactionForm({ transaction, categories, services = [], currency, onSaved, onClose }) {
   const editing = Boolean(transaction?.id);
   const [form, setForm] = useState(() => ({
     type: transaction?.type || 'expense',
     amount: transaction ? centsToInput(transaction.amount_cents) : '',
     date: transaction?.date || todayISO(),
     categoryId: transaction?.category_id ? String(transaction.category_id) : '',
+    serviceId: transaction?.service_id ? String(transaction.service_id) : '',
     description: transaction?.description || '',
     vendor: transaction?.vendor || '',
     reference: transaction?.reference || '',
@@ -70,6 +71,7 @@ export default function TransactionForm({ transaction, categories, currency, onS
       amountCents,
       date: form.date,
       categoryId: form.categoryId ? Number(form.categoryId) : null,
+      serviceId: form.serviceId ? Number(form.serviceId) : null,
       description: form.description.trim(),
       vendor: form.vendor,
       reference: form.reference,
@@ -179,6 +181,19 @@ export default function TransactionForm({ transaction, categories, currency, onS
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Service</span>
+            <select
+              value={form.serviceId}
+              onChange={(event) => update('serviceId', event.target.value)}
+            >
+              <option value="">No service</option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>{service.name}</option>
               ))}
             </select>
           </label>

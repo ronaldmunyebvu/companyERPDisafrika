@@ -6,6 +6,10 @@ import Icon from './Icons.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
+  { to: '/services', label: 'Services', icon: 'services' },
+  { to: '/clients', label: 'Clients', icon: 'clients' },
+  { to: '/cashbook', label: 'Cashbook', icon: 'cashbook' },
+  { to: '/projects', label: 'Projects', icon: 'projects' },
   { to: '/transactions', label: 'Transactions', icon: 'transactions' },
   { to: '/quotations', label: 'Quotations', icon: 'quote' },
   { to: '/invoices', label: 'Invoices', icon: 'invoice' },
@@ -16,6 +20,10 @@ const NAV = [
 
 const TITLES = {
   '/': 'Dashboard',
+  '/services': 'Services',
+  '/clients': 'Clients',
+  '/cashbook': 'Cashbook',
+  '/projects': 'Projects',
   '/transactions': 'Transactions',
   '/quotations': 'Quotations',
   '/invoices': 'Invoices',
@@ -135,9 +143,9 @@ export default function Layout() {
             </p>
           </div>
           <div className="topbar-actions">
-            <Link className="btn btn-primary btn-sm" to="/transactions?new=1">
+            <Link className="btn btn-primary btn-sm" to="/cashbook">
               <Icon name="plus" size={16} />
-              <span>New transaction</span>
+              <span>Record money</span>
             </Link>
             <span className="avatar avatar-outline" title={user?.name}>
               {initials(user?.name)}

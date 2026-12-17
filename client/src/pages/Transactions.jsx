@@ -13,6 +13,7 @@ const EMPTY_FILTERS = {
   q: '',
   type: '',
   categoryId: '',
+  serviceId: '',
   from: '',
   to: '',
   page: 1,
@@ -25,6 +26,7 @@ export default function Transactions() {
   const [searchText, setSearchText] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [categories, setCategories] = useState([]);
+  const [services, setServices] = useState([]);
   const [data, setData] = useState({ items: [], total: 0, page: 1, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,9 +39,11 @@ export default function Transactions() {
   const newParam = searchParams.get('new');
 
   useEffect(() => {
-    api
-      .get('/categories')
-      .then(setCategories)
+    Promise.all([api.get('/categories'), api.get('/services')])
+      .then(([categoryRows, serviceRows]) => {
+        setCategories(categoryRows);
+        setServices(serviceRows);
+      })
       .catch((requestError) => setError(requestError.message));
   }, []);
 
@@ -80,6 +84,7 @@ export default function Transactions() {
     filters.q,
     filters.type,
     filters.categoryId,
+    filters.serviceId,
     filters.from,
     filters.to,
     filters.page,
@@ -124,11 +129,12 @@ export default function Transactions() {
   }
 
   const hasFilters =
-    filters.q || filters.type || filters.categoryId || filters.from || filters.to;
+    filters.q || filters.type || filters.categoryId || filters.serviceId || filters.from || filters.to;
   const exportHref = `/api/transactions/export.csv${queryString({
     q: filters.q,
     type: filters.type,
     categoryId: filters.categoryId,
+    serviceId: filters.serviceId,
     from: filters.from,
     to: filters.to,
   })}`;
@@ -189,6 +195,17 @@ export default function Transactions() {
             ))}
           </select>
 
+          <select
+            aria-label="Service"
+            value={filters.serviceId}
+            onChange={(event) => updateFilter('serviceId', event.target.value)}
+          >
+            <option value="">All services</option>
+            {services.map((service) => (
+              <option key={service.id} value={service.id}>{service.name}</option>
+            ))}
+          </select>
+
           <label className="filter-date">
             <span>From</span>
             <input
@@ -233,6 +250,7 @@ export default function Transactions() {
                   <th>Date</th>
                   <th>Description</th>
                   <th>Category</th>
+                  <th>Service</th>
                   <th>Payment</th>
                   <th>Type</th>
                   <th className="align-right">Amount</th>
@@ -257,6 +275,7 @@ export default function Transactions() {
                         {item.category_name}
                       </span>
                     </td>
+                    <td>{item.service_name || <span className="muted">-</span>}</td>
                     <td className="muted">{item.payment_method || '—'}</td>
                     <td>
                       <span className={`badge ${item.type}`}>
@@ -353,6 +372,7 @@ export default function Transactions() {
         <TransactionForm
           transaction={editing.id ? editing : null}
           categories={categories}
+          services={services}
           currency={currency}
           onSaved={() => {
             reload();
